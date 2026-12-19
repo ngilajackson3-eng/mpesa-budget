@@ -101,6 +101,23 @@ textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:
 </section>
 
 <style>
+#tg .code{font-family:ui-monospace,monospace;font-size:20px;font-weight:700;background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:10px 14px;margin:10px 0;word-break:break-all}
+#tg a.pri{display:inline-flex;align-items:center;text-decoration:none;min-height:44px;padding:0 16px;border-radius:12px;font-weight:600}
+</style>
+<section id="tg" class="hidden">
+ <h2>Telegram</h2>
+ <div class="card">
+  <p id="tgState" style="margin-top:0">Forward your M-PESA messages to your Telegram bot and they land here, sorted.</p>
+  <div class="row"><button class="pri" id="tgBtn">Connect Telegram</button></div>
+  <div id="tgLink" class="hidden">
+   <p class="mute">Tap the button below to open your bot, then tap <b>Start</b>. This link works for 24 hours.</p>
+   <a class="pri" id="tgOpen" target="_blank" rel="noopener">Open my bot</a>
+   <p class="mute">Or send this to your bot:</p><div class="code" id="tgCode"></div>
+  </div>
+ </div>
+</section>
+
+<style>
 .list{display:grid;gap:2px}
 .tx{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .tx .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -126,6 +143,7 @@ textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:
 <script>
 {
 const SB_URL="https://xufajuhlmxostheefccy.supabase.co";
+const BOT=""; // Telegram bot username, without @
 const SB_KEY="sb_publishable_yWfzUHlSW5ImviVMUm35gw_4bPtFg_Z";
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=id=>document.getElementById(id);
@@ -151,6 +169,7 @@ function parseDate(t){
  return new Date(yy,mm-1,+dd,h,+mi);
 }
 function clean(s){return s.replace(/\s+\d{9,13}\s*$/,"").replace(/[.\s]+$/,"").trim()}
+const redact=t=>t.replace(/New M-PESA balance is Ksh\s?[\d,]+(?:\.\d+)?\.?\s*/gi,"").replace(/Amount you can transact within the day is [\d,]+(?:\.\d+)?\.?\s*/gi,"").replace(/\s+/g," ").trim();
 function parseOne(raw){
  const t=raw.replace(/\s+/g," ").trim();
  const code=(t.match(/^([A-Z0-9]{10})\b/)||[])[1];
@@ -166,7 +185,7 @@ function parseOne(raw){
  else if(m=t.match(new RegExp(K,"i"))){amount=m[1]}
  if(amount==null) return null;
  const c=t.match(/Transaction cost,? Ksh\s?([\d,]+(?:\.\d+)?)/i);
- return {code,raw:t,kind,amount:num(amount),cost:c?num(c[1]):0,counterparty:clean(cp)||"Unknown",tx_time:parseDate(t)};
+ return {code,raw:redact(t),kind,amount:num(amount),cost:c?num(c[1]):0,counterparty:clean(cp)||"Unknown",tx_time:parseDate(t)};
 }
 function parseAll(text){
  const parts=text.split(/(?=\b[A-Z0-9]{10}\s+Confirmed)/i).map(s=>s.trim()).filter(Boolean);
@@ -396,7 +415,7 @@ function render(){
 /* ---------- auth & wiring ---------- */
 function show(signedIn){
  $("auth").classList.toggle("hidden",signedIn);
- for(const id of ["add","hist"]) $(id).classList.toggle("hidden",!signedIn);
+ for(const id of ["add","hist","tg"]) $(id).classList.toggle("hidden",!signedIn);
  if(!signedIn) $("ask").classList.add("hidden");
 }
 $("authForm").addEventListener("submit",async e=>{
@@ -412,9 +431,22 @@ $("month").addEventListener("change",render);
 $("queue").addEventListener("click",e=>{const b=e.target.closest("button[data-c]");if(!b)return;setCat(b.closest("[data-id]").dataset.id,b.dataset.c)});
 $("list").addEventListener("change",e=>{if(e.target.matches("select[data-id]"))setCat(e.target.dataset.id,e.target.value)});
 
+async function tgStatus(){
+ const {data}=await sb.from("telegram_links").select("chat_id").not("chat_id","is",null).limit(1);
+ if(data&&data.length){$("tgState").textContent="✅ Telegram is connected. Forward M-PESA messages to your bot, and send /summary any time for this month's totals.";$("tgBtn").textContent="Connect again"}
+}
+$("tgBtn").addEventListener("click",async()=>{
+ const code=[...crypto.getRandomValues(new Uint8Array(9))].map(b=>"abcdefghjkmnpqrstuvwxyz23456789"[b%31]).join("");
+ const {error}=await sb.from("telegram_links").insert({code});
+ if(error){$("tgState").textContent=error.message;return}
+ $("tgCode").textContent="/start "+code;
+ if(BOT){$("tgOpen").href="https://t.me/"+BOT+"?start="+code;$("tgOpen").classList.remove("hidden")}else $("tgOpen").classList.add("hidden");
+ $("tgLink").classList.remove("hidden");
+});
+
 sb.auth.onAuthStateChange((_ev,session)=>{
  const u=session?.user||null;
- if(u&&(!user||user.id!==u.id)){user=u;$("who").textContent="Signed in as "+u.email;show(true);load()}
+ if(u&&(!user||user.id!==u.id)){user=u;$("who").textContent="Signed in as "+u.email;show(true);load();tgStatus()}
  else if(!u){user=null;show(false)}
 });
 fillMonths();render();
