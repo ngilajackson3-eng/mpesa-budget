@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M-PESA budget</title>
+<meta name="theme-color" content="#1c1a2e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700;800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#faf7f2,#12111a);--card:light-dark(#fff,#1d1b29);--ink:light-dark(#1c1a2e,#f1eee8);--mute:light-dark(#6b6878,#a3a0b0);--line:light-dark(#e7e2d9,#2e2b3d);--hero:#1c1a2e;--acc:#ff5a36;--acc2:#ffb627}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Sofia Sans Condensed",sans-serif;font-weight:800;line-height:1.05;margin:0}
+h2{font-size:26px;margin-bottom:10px}
+button,select,textarea,input{font:inherit;font-size:16px}
+button{min-height:44px;border:0;border-radius:12px;padding:0 16px;cursor:pointer;font-weight:600}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.pri{background:var(--acc);color:#fff}.ghost{background:transparent;color:inherit;border:1px solid var(--line)}
+main{max-width:720px;margin:0 auto;padding:0 16px 60px}
+section{margin-top:28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.mute{color:var(--mute);font-size:14px}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--hero);color:#f6f2ea;padding:20px 16px 26px}
+header .in{max-width:720px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.top h1{font-size:22px;letter-spacing:.2px}
+.top select{background:#2c2945;color:#fff;border:0;border-radius:10px;min-height:40px;padding:0 10px}
+.big{font-family:"Sofia Sans Condensed",sans-serif;font-weight:800;font-size:clamp(44px,13vw,72px);line-height:1;margin:18px 0 4px}
+.big small{font-size:.4em;color:var(--acc2);margin-right:6px}
+.sub{color:#c9c4d8;font-size:15px}
+.bars{margin-top:20px;display:grid;gap:9px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.bar i{display:block;height:14px;border-radius:7px;background:#2c2945;overflow:hidden}
+.bar i b{display:block;height:100%;border-radius:7px}
+.bar span:last-child{font-variant-numeric:tabular-nums;color:#e8e3f2}
+</style>
+<header>
+ <div class="in">
+  <div class="top"><h1>M-PESA budget</h1><select id="month" aria-label="Month"></select></div>
+  <div class="big" id="total"><small>KSh</small>0</div>
+  <div class="sub" id="totalSub">Spent this month</div>
+  <div class="bars" id="bars"></div>
+ </div>
+</header>
+
+<main>
+
+<style>
+#auth input{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg);color:var(--ink);margin:10px 0}
+</style>
+<section id="auth" class="card hidden">
+ <h2>Sign in</h2>
+ <p class="mute">Your spending is private to you. Enter your email and we'll send a sign-in link.</p>
+ <form id="authForm"><input id="email" type="email" autocomplete="email" placeholder="you@example.com" required><button class="pri" type="submit">Send sign-in link</button></form>
+ <p id="authMsg" class="mute"></p>
+</section>
+
+<style>
+textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);color:var(--ink);resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;align-items:center}
+.loc{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);margin-top:10px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mute);flex:none}
+.dot.on{background:#2fbf71}.dot.warn{background:var(--acc2)}
+</style>
+<section id="add" class="hidden">
+ <h2>Add payments</h2>
+ <div class="card">
+  <textarea id="sms" placeholder="Paste one or more M-PESA messages here. For example:&#10;TLJ4XK2P9Q Confirmed. Ksh350.00 paid to MAMA OLIECH RESTAURANT. on 19/12/26 at 1:15 PM. New M-PESA balance is…"></textarea>
+  <div class="row">
+   <button class="pri" id="go">Sort these</button>
+   <button class="ghost" id="pasteBtn">Paste</button>
+   <label class="ghost" style="display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);font-weight:600;cursor:pointer">Upload .txt<input id="file" type="file" accept=".txt,text/plain" hidden></label>
+  </div>
+  <div class="loc"><span class="dot" id="locDot"></span><span id="locMsg">Location is used for payments made in the last 30 minutes.</span></div>
+ </div>
+</section>
+
+<style>
+.q{display:grid;gap:12px}
+.qi .amt{font-family:"Sofia Sans Condensed",sans-serif;font-weight:800;font-size:28px}
+.qi .who{font-weight:600}
+.clue{font-size:14px;color:var(--mute);margin:6px 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--bg);color:var(--ink);border:1px solid var(--line);font-weight:600;font-size:15px;padding:0 12px}
+.chip.sug{border:2px solid var(--acc)}
+.qhead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.count{background:var(--acc);color:#fff;border-radius:999px;padding:0 10px;font-weight:700;font-size:15px}
+</style>
+<section id="ask" class="hidden">
+ <div class="qhead"><h2>Where did this go?</h2><span class="count" id="askCount"></span></div>
+ <p class="mute" style="margin-top:0">I wasn't sure about these. Your answer teaches the app, so the next payment to the same place is sorted for you.</p>
+ <div class="q" id="queue"></div>
+</section>
+
+<style>
+.list{display:grid;gap:2px}
+.tx{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.tx .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tx .a{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.tx .a.in{color:#2fbf71}
+.tx .m{font-size:13px;color:var(--mute)}
+.tx select{grid-column:2;justify-self:end;min-height:36px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;padding:0 6px}
+.tag{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+</style>
+<section id="hist" class="hidden">
+ <h2>This month's payments</h2>
+ <div class="card"><div class="list" id="list"></div><p class="mute" id="empty">Nothing yet. Paste your first M-PESA message above.</p></div>
+ <div class="row" style="justify-content:space-between">
+  <span class="mute" id="who"></span>
+  <button class="ghost" id="out">Sign out</button>
+ </div>
+ <p class="mute">When a payment is recent, the app uses your phone's position and speed, and the names of nearby places from OpenStreetMap, to guess where the money went. Your position is saved only in your own account.</p>
+</section>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const SB_URL="https://xufajuhlmxostheefccy.supabase.co";
+const SB_KEY="sb_publishable_yWfzUHlSW5ImviVMUm35gw_4bPtFg_Z";
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:0});
+
+const CATS=[
+ ["Food","#ff5a36"],["Groceries","#ffb627"],["Transport","#4cc9f0"],["Bills","#9b8cff"],
+ ["Airtime & data","#2fbf71"],["Shopping","#ff7eb6"],["Health","#00b8a9"],["Family & giving","#f9844a"],
+ ["Rent","#c77dff"],["Cash withdrawal","#adb5bd"],["Other","#8d99ae"],["Income","#2fbf71"]
+];
+const COLOR=Object.fromEntries(CATS);
+const SPEND=CATS.map(c=>c[0]).filter(c=>c!=="Income");
+
+let user=null, txs=[], mrules=new Map(), prules=[];
+
+/* ---------- parsing M-PESA messages ---------- */
+const num=s=>parseFloat(String(s).replace(/,/g,""));
+function parseDate(t){
+ const d=t.match(/on (\d{1,2})\/(\d{1,2})\/(\d{2,4}) at (\d{1,2}):(\d{2})\s?(AM|PM)/i);
+ if(!d) return null;
+ let [,dd,mm,yy,h,mi,ap]=d; yy=+yy<100?2000+ +yy:+yy; h=+h%12+(/pm/i.test(ap)?12:0);
+ return new Date(yy,mm-1,+dd,h,+mi);
+}
+function clean(s){return s.replace(/\s+\d{9,13}\s*$/,"").replace(/[.\s]+$/,"").trim()}
+function parseOne(raw){
+ const t=raw.replace(/\s+/g," ").trim();
+ const code=(t.match(/^([A-Z0-9]{10})\b/)||[])[1];
+ if(!code) return null;
+ const K="Ksh\\s?([\\d,]+(?:\\.\\d{1,2})?)";
+ let m,kind="other",amount=null,cp="";
+ if(m=t.match(new RegExp("received "+K+" from (.+?) on ","i"))){kind="received";amount=m[1];cp=m[2]}
+ else if(m=t.match(new RegExp(K+" paid to (.+?) on ","i"))){kind="paid";amount=m[1];cp=m[2]}
+ else if(m=t.match(new RegExp(K+" sent to (.+?) for account (.+?) on ","i"))){kind="paybill";amount=m[1];cp=m[2]}
+ else if(m=t.match(new RegExp(K+" sent to (.+?) on ","i"))){kind="sent";amount=m[1];cp=m[2]}
+ else if(m=t.match(new RegExp("Withdraw "+K+" from (.+?) New","i"))){kind="withdraw";amount=m[1];cp=m[2].replace(/^\d+\s*-\s*/,"")}
+ else if(m=t.match(new RegExp("bought "+K+" of airtime","i"))){kind="airtime";amount=m[1];cp="Airtime"}
+ else if(m=t.match(new RegExp(K,"i"))){amount=m[1]}
+ if(amount==null) return null;
+ const c=t.match(/Transaction cost,? Ksh\s?([\d,]+(?:\.\d+)?)/i);
+ return {code,raw:t,kind,amount:num(amount),cost:c?num(c[1]):0,counterparty:clean(cp)||"Unknown",tx_time:parseDate(t)};
+}
+function parseAll(text){
+ const parts=text.split(/(?=\b[A-Z0-9]{10}\s+Confirmed)/i).map(s=>s.trim()).filter(Boolean);
+ const out=[],seen=new Set();
+ for(const p of parts){const x=parseOne(p);if(x&&!seen.has(x.code)){seen.add(x.code);out.push(x)}}
+ return out;
+}
+const keyOf=x=>x.counterparty.toUpperCase().replace(/[^A-Z0-9 &]/g,"").replace(/\s+/g," ").trim();
+
+/* ---------- clues from names ---------- */
+const NAME_RULES=[
+ [/KPLC|POWER|NAIROBI WATER|WATER CO|ZUKU|DSTV|GOTV|STARTIMES|SAFARICOM HOME|FAIBA|WI-?FI|NHIF|SHA\b/,"Bills"],
+ [/AIRTIME|BUNDLE|SAFARICOM DATA/,"Airtime & data"],
+ [/NAIVAS|CARREFOUR|QUICK ?MART|CHANDARANA|MAJID|CLEANSHELF|KASSMATT|SUPERMARKET|GREENGROCER|BUTCHER|MILK|DAIRY/,"Groceries"],
+ [/RESTAURANT|HOTEL|CAFE|CAFFE|JAVA|KFC|CHICKEN|PIZZA|GALITO|BURGER|EATERY|KIBANDA|NYAMA|FOOD/,"Food"],
+ [/PHARMAC|CHEMIST|HOSPITAL|CLINIC|MEDICAL|DENTAL|LAB\b/,"Health"],
+ [/UBER|BOLT|LITTLE CAB|SACCO|MATATU|SHUTTLE|SGR|RAILWAY|PETROL|TOTALENERGIES|TOTAL |SHELL|RUBIS|OLA ENERGY|ASTROL|FUEL|PARKING|EXPRESS WAY|EXPRESSWAY/,"Transport"],
+ [/CHURCH|MINISTR|FELLOWSHIP|TITHE|OFFERING|HARAMBEE/,"Family & giving"],
+ [/RENT|APARTMENT|ESTATE|LANDLORD|PROPERTIES/,"Rent"],
+];
+function nameClue(x){
+ if(x.kind==="received") return {cat:"Income",why:"money received",sure:true};
+ if(x.kind==="withdraw") return {cat:"Cash withdrawal",why:"agent withdrawal",sure:true};
+ if(x.kind==="airtime") return {cat:"Airtime & data",why:"airtime purchase",sure:true};
+ const n=keyOf(x);
+ for(const [re,cat] of NAME_RULES) if(re.test(n)) return {cat,why:`the name "${x.counterparty}"`,sure:true};
+ if(x.kind==="paybill") return {cat:"Bills",why:"paybill with an account number",sure:false};
+ return null;
+}
+
+/* ---------- location ---------- */
+const R=6371000,rad=d=>d*Math.PI/180;
+function dist(a,b,c,d){const x=rad(c-a),y=rad(d-b);const h=Math.sin(x/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function setLoc(state,msg){$("locDot").className="dot "+state;$("locMsg").textContent=msg}
+
+function getFix(){
+ return new Promise(res=>{
+  if(!navigator.geolocation){res(null);return}
+  const pts=[];let done=false;
+  const finish=()=>{if(done)return;done=true;navigator.geolocation.clearWatch(w);
+   if(!pts.length){res(null);return}
+   const last=pts[pts.length-1];
+   let sp=Math.max(0,...pts.map(p=>p.speed??0));
+   for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dt=(b.t-a.t)/1000;
+    if(dt>=2&&a.acc<40&&b.acc<40) sp=Math.max(sp,dist(a.lat,a.lng,b.lat,b.lng)/dt)}
+   res({lat:last.lat,lng:last.lng,acc:last.acc,kmh:Math.round(sp*3.6)})};
+  const w=navigator.geolocation.watchPosition(p=>{
+   pts.push({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,speed:p.coords.speed,t:p.timestamp});
+   if(pts.length>=4) finish()},()=>finish(),{enableHighAccuracy:true,maximumAge:0,timeout:12000});
+  setTimeout(finish,9000);
+ });
+}
+
+function poiCat(tags){
+ const a=tags.amenity,s=tags.shop;
+ if(/^(restaurant|cafe|fast_food|food_court|bar|pub|ice_cream)$/.test(a)) return "Food";
+ if(/^(fuel|bus_station|taxi|parking|car_wash)$/.test(a)||tags.public_transport) return "Transport";
+ if(/^(pharmacy|hospital|clinic|doctors|dentist)$/.test(a)||/^(chemist|medical_supply)$/.test(s)) return "Health";
+ if(a==="place_of_worship") return "Family & giving";
+ if(/^(supermarket|convenience|greengrocer|butcher|bakery|dairy|grocery|general)$/.test(s)) return "Groceries";
+ if(/^(mobile_phone|telecommunication)$/.test(s)) return "Airtime & data";
+ if(s) return "Shopping";
+ return null;
+}
+async function nearby(fix){
+ const r=Math.max(50,Math.min(120,Math.round(fix.acc||50)));
+ const q=`[out:json][timeout:12];(nwr(around:${r},${fix.lat},${fix.lng})[amenity];nwr(around:${r},${fix.lat},${fix.lng})[shop];nwr(around:${r},${fix.lat},${fix.lng})[public_transport=station];);out center 40;`;
+ try{
+  const resp=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"}});
+  if(!resp.ok) return [];
+  const j=await resp.json();
+  return j.elements.map(e=>{const la=e.lat??e.center?.lat,lo=e.lon??e.center?.lon;const t=e.tags||{};
+   return {name:t.name||t.amenity||t.shop||"place",type:t.amenity||t.shop||"station",cat:poiCat(t),d:la?dist(fix.lat,fix.lng,la,lo):999}})
+   .filter(p=>p.cat).sort((a,b)=>a.d-b.d);
+ }catch(e){return []}
+}
+
+/* ---------- deciding ---------- */
+function decide(x,fix,pois){
+ const rule=mrules.get(keyOf(x));
+ const name=nameClue(x);
+ let loc=null;
+ if(fix){
+  if(fix.kmh>=15) loc={cat:"Transport",why:`you were moving at about ${fix.kmh} km/h`,sure:true};
+  else{
+   const known=prules.map(p=>({...p,d:dist(fix.lat,fix.lng,p.lat,p.lng)})).filter(p=>p.d<80).sort((a,b)=>a.d-b.d)[0];
+   if(known) loc={cat:known.category,why:`you were at ${known.label||"a place you've tagged before"}`,sure:true};
+   else if(pois.length){
+    const near=pois.filter(p=>p.d<=pois[0].d+25);
+    const cats=[...new Set(near.map(p=>p.cat))];
+    const p=pois[0];
+    loc={cat:p.cat,why:`you were ${Math.round(p.d)} m from ${p.name} (${p.type.replace(/_/g," ")})`,sure:cats.length===1&&p.d<40,place:p,alts:cats};
+   }
+  }
+ }
+ // A merchant you've already taught the app wins, unless location strongly disagrees.
+ if(rule){
+  if(loc&&loc.sure&&loc.cat!==rule.category&&x.kind==="sent")
+   return {status:"pending",category:rule.category,reason:`Last time ${x.counterparty} was ${rule.category}, but ${loc.why}.`,alts:[rule.category,loc.cat]};
+  return {status:"auto",category:rule.category,reason:`You've sorted ${x.counterparty} as ${rule.category} before.`};
+ }
+ if(name&&name.sure){
+  if(loc&&loc.sure&&loc.cat!==name.cat&&!["Income","Cash withdrawal","Airtime & data","Bills"].includes(name.cat))
+   return {status:"pending",category:name.cat,reason:`From ${name.why} it looks like ${name.cat}, but ${loc.why}.`,alts:[name.cat,loc.cat]};
+  return {status:"auto",category:name.cat,reason:`Sorted from ${name.why}.`};
+ }
+ if(loc&&loc.sure) return {status:"auto",category:loc.cat,reason:`Sorted because ${loc.why}.`};
+ if(loc) return {status:"pending",category:loc.cat,reason:`My best guess, because ${loc.why}.`,alts:loc.alts};
+ if(name) return {status:"pending",category:name.cat,reason:`My best guess, from ${name.why}.`};
+ return {status:"pending",category:null,reason:x.kind==="sent"?"Sent to a person, and I had no location for it.":"I had no clue for this one."};
+}
+
+/* ---------- data ---------- */
+async function load(){
+ const [a,b,c]=await Promise.all([
+  sb.from("transactions").select("*").order("tx_time",{ascending:false}).limit(2000),
+  sb.from("merchant_rules").select("*"),
+  sb.from("place_rules").select("*")]);
+ if(a.error){alert0(a.error.message);return}
+ txs=a.data||[];mrules=new Map((b.data||[]).map(r=>[r.key,r]));prules=c.data||[];
+ fillMonths();render();
+}
+function alert0(m){$("locMsg").textContent=m;$("locDot").className="dot warn"}
+
+async function teach(tx,cat){
+ const key=keyOf(tx);
+ const old=mrules.get(key);
+ const row={key,category:cat,hits:(old&&old.category===cat?old.hits+1:1),updated_at:new Date().toISOString()};
+ mrules.set(key,row);
+ await sb.from("merchant_rules").upsert(row,{onConflict:"user_id,key"});
+ if(tx.lat!=null&&(tx.speed_kmh??0)<15){
+  const near=prules.find(p=>dist(p.lat,p.lng,tx.lat,tx.lng)<40);
+  if(near){if(near.category!==cat){near.category=cat;await sb.from("place_rules").update({category:cat}).eq("id",near.id)}}
+  else{const {data}=await sb.from("place_rules").insert({lat:tx.lat,lng:tx.lng,label:tx.place_name||tx.counterparty,category:cat}).select().single();if(data)prules.push(data)}
+ }
+}
+async function setCat(id,cat){
+ const tx=txs.find(t=>t.id===id);if(!tx)return;
+ tx.category=cat;tx.status="confirmed";render();
+ await sb.from("transactions").update({category:cat,status:"confirmed"}).eq("id",id);
+ if(tx.kind!=="received") await teach(tx,cat);
+}
+
+async function run(){
+ const items=parseAll($("sms").value);
+ if(!items.length){alert0("I couldn't find an M-PESA message in that text. It should start with a 10-character code like TLJ4XK2P9Q.");return}
+ const have=new Set(txs.map(t=>t.code));
+ const fresh=items.filter(x=>!have.has(x.code));
+ if(!fresh.length){setLoc("on","Those payments are already in your list.");$("sms").value="";return}
+ $("go").disabled=true;
+ const now=Date.now();
+ const recent=fresh.filter(x=>!x.tx_time||Math.abs(now-x.tx_time)<30*60000);
+ let fix=null,pois=[];
+ if(recent.length){
+  setLoc("","Checking where you are…");
+  fix=await getFix();
+  if(fix){setLoc("","Looking at places around you…");pois=fix.kmh>=15?[]:await nearby(fix);
+   setLoc("on",fix.kmh>=15?`Moving at about ${fix.kmh} km/h.`:pois.length?`Near ${pois[0].name}.`:"Location found, no named places nearby.")}
+  else setLoc("warn","Location is off or blocked, so I'll ask you instead.");
+ }else setLoc("warn","These are older than 30 minutes, so your location now can't tell where they happened.");
+ const rows=fresh.map(x=>{
+  const useLoc=fix&&recent.includes(x);
+  const d=decide(x,useLoc?fix:null,useLoc?pois:[]);
+  return {code:x.code,raw:x.raw,kind:x.kind,amount:x.amount,cost:x.cost,counterparty:x.counterparty,
+   tx_time:(x.tx_time||new Date()).toISOString(),category:d.category,status:d.status,reason:d.reason,
+   lat:useLoc?fix.lat:null,lng:useLoc?fix.lng:null,speed_kmh:useLoc?fix.kmh:null,
+   place_name:useLoc&&pois[0]?pois[0].name:null,place_type:useLoc&&pois[0]?pois[0].type:null,_alts:d.alts};
+ });
+ const {data,error}=await sb.from("transactions").upsert(rows.map(({_alts,...r})=>r),{onConflict:"user_id,code",ignoreDuplicates:true}).select();
+ $("go").disabled=false;
+ if(error){alert0(error.message);return}
+ const alts=Object.fromEntries(rows.map(r=>[r.code,r._alts]));
+ (data||[]).forEach(r=>{r._alts=alts[r.code];txs.unshift(r)});
+ txs.sort((a,b)=>new Date(b.tx_time)-new Date(a.tx_time));
+ // Auto-sorted items still strengthen what the app knows.
+ for(const r of data||[]) if(r.status==="auto"&&r.kind!=="received"&&!mrules.has(keyOf(r))) await teach(r,r.category);
+ $("sms").value="";
+ const auto=(data||[]).filter(r=>r.status==="auto").length,ask=(data||[]).length-auto;
+ setLoc("on",`Added ${data.length}: ${auto} sorted, ${ask} to check with you.`);
+ fillMonths();render();
+ if(ask) $("ask").scrollIntoView({behavior:"smooth"});
+}
+
+/* ---------- drawing ---------- */
+const mkey=d=>{const x=new Date(d);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")};
+function fillMonths(){
+ const sel=$("month"),cur=sel.value||mkey(new Date());
+ const ms=new Set([mkey(new Date()),...txs.map(t=>mkey(t.tx_time))]);
+ sel.innerHTML=[...ms].sort().reverse().map(m=>{const [y,mo]=m.split("-");
+  return `<option value="${m}">${new Date(+y,mo-1,1).toLocaleDateString("en-KE",{month:"long",year:"numeric"})}</option>`}).join("");
+ sel.value=ms.has(cur)?cur:mkey(new Date());
+}
+function render(){
+ const m=$("month").value;
+ const inMonth=txs.filter(t=>mkey(t.tx_time)===m);
+ const spend=inMonth.filter(t=>t.kind!=="received");
+ const total=spend.reduce((s,t)=>s+Number(t.amount)+Number(t.cost||0),0);
+ const income=inMonth.filter(t=>t.kind==="received").reduce((s,t)=>s+Number(t.amount),0);
+ $("total").innerHTML=`<small>KSh</small>${fmt(total)}`;
+ $("totalSub").textContent=`Spent in ${$("month").selectedOptions[0]?.text||"this month"}`+(income?` · KSh ${fmt(income)} received`:"")+(spend.some(t=>Number(t.cost))?" · includes M-PESA charges":"");
+ const by={};spend.forEach(t=>{const c=t.category||"Not sorted yet";by[c]=(by[c]||0)+Number(t.amount)+Number(t.cost||0)});
+ const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]),max=rows[0]?.[1]||1;
+ $("bars").innerHTML=rows.map(([c,v])=>`<div class="bar"><span>${esc(c)}</span><i><b style="width:${(v/max*100).toFixed(1)}%;background:${COLOR[c]||"#55516b"}"></b></i><span>${fmt(v)}</span></div>`).join("");
+ // queue
+ const q=txs.filter(t=>t.status==="pending");
+ $("ask").classList.toggle("hidden",!q.length);$("askCount").textContent=q.length;
+ $("queue").innerHTML=q.map(t=>{
+  const sug=t.category;const first=[...new Set([...(t._alts||[]),sug].filter(Boolean))];
+  const order=[...first,...SPEND.filter(c=>!first.includes(c))];
+  return `<div class="card qi" data-id="${t.id}">
+   <div class="amt">KSh ${fmt(t.amount)}</div>
+   <div class="who">${esc(t.counterparty)}</div>
+   <div class="mute">${new Date(t.tx_time).toLocaleString("en-KE",{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</div>
+   <div class="clue">${esc(t.reason||"")}</div>
+   <div class="chips">${order.map(c=>`<button class="chip${c===sug?" sug":""}" data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div></div>`}).join("");
+ // list
+ const done=inMonth.filter(t=>t.status!=="pending");
+ $("empty").classList.toggle("hidden",done.length>0);
+ const opts=c=>CATS.map(([n])=>`<option${n===c?" selected":""}>${esc(n)}</option>`).join("");
+ $("list").innerHTML=done.map(t=>`<div class="tx" title="${esc(t.reason||"")}">
+  <span class="n"><span class="tag" style="background:${COLOR[t.category]||"#888"}"></span>${esc(t.counterparty)}</span>
+  <span class="a${t.kind==="received"?" in":""}">${t.kind==="received"?"+":""}${fmt(t.amount)}</span>
+  <span class="m">${new Date(t.tx_time).toLocaleDateString("en-KE",{day:"numeric",month:"short"})} · ${t.status==="auto"?"sorted by the app":"you sorted"}</span>
+  <select data-id="${t.id}" aria-label="Category">${opts(t.category)}</select></div>`).join("");
+}
+
+/* ---------- auth & wiring ---------- */
+function show(signedIn){
+ $("auth").classList.toggle("hidden",signedIn);
+ for(const id of ["add","hist"]) $(id).classList.toggle("hidden",!signedIn);
+ if(!signedIn) $("ask").classList.add("hidden");
+}
+$("authForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const {error}=await sb.auth.signInWithOtp({email:$("email").value.trim(),options:{emailRedirectTo:location.origin+location.pathname}});
+ $("authMsg").textContent=error?error.message:"Check your email and open the link on this phone.";
+});
+$("out").addEventListener("click",async()=>{await sb.auth.signOut();location.reload()});
+$("go").addEventListener("click",run);
+$("pasteBtn").addEventListener("click",async()=>{try{$("sms").value=await navigator.clipboard.readText()}catch(e){$("sms").focus();setLoc("warn","Long-press the box and choose Paste.")}});
+$("file").addEventListener("change",async e=>{const f=e.target.files[0];if(f){$("sms").value=await f.text();e.target.value=""}});
+$("month").addEventListener("change",render);
+$("queue").addEventListener("click",e=>{const b=e.target.closest("button[data-c]");if(!b)return;setCat(b.closest("[data-id]").dataset.id,b.dataset.c)});
+$("list").addEventListener("change",e=>{if(e.target.matches("select[data-id]"))setCat(e.target.dataset.id,e.target.value)});
+
+sb.auth.onAuthStateChange((_ev,session)=>{
+ const u=session?.user||null;
+ if(u&&(!user||user.id!==u.id)){user=u;$("who").textContent="Signed in as "+u.email;show(true);load()}
+ else if(!u){user=null;show(false)}
+});
+fillMonths();render();
+}
+</script>
+</body>
+</html>
