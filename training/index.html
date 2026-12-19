@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apprentice progress</title>
+<meta name="theme-color" content="#12304a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700;800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f6f2,#0e1620);--card:light-dark(#fff,#16212e);--ink:light-dark(#14212e,#eef1f4);--mute:light-dark(#5f6b77,#9aa7b4);--line:light-dark(#e3e1da,#253242);--hero:#12304a;--acc:#f2a541;--ok:#2fae6e;--bad:#e2513a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Sofia Sans Condensed",sans-serif;font-weight:800;line-height:1.05;margin:0}
+h2{font-size:26px;margin-bottom:10px}
+button,select,textarea,input{font:inherit;font-size:16px}
+button{min-height:44px;border:0;border-radius:12px;padding:0 16px;cursor:pointer;font-weight:600}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);color:#14212e}.ghost{background:transparent;color:inherit;border:1px solid var(--line)}
+main{max-width:760px;margin:0 auto;padding:0 16px 60px}
+section{margin-top:26px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.mute{color:var(--mute);font-size:14px}
+.hidden{display:none!important}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--hero);color:#f3f1ea;padding:20px 16px 24px}
+header .in{max-width:760px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.top h1{font-size:22px}
+.top select{background:#1d4467;color:#fff;border:0;border-radius:10px;min-height:40px;padding:0 10px;max-width:100%}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}
+.kpi b{display:block;font-family:"Sofia Sans Condensed",sans-serif;font-size:clamp(34px,10vw,54px);line-height:1;color:#fff}
+.kpi span{font-size:13px;color:#b9c7d6}
+.track{height:12px;border-radius:6px;background:#1d4467;margin-top:18px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--acc);border-radius:6px}
+</style>
+<header>
+ <div class="in">
+  <div class="top"><h1>Apprentice progress</h1><select id="course" aria-label="Class" class="hidden"></select></div>
+  <div class="kpis">
+   <div class="kpi"><b id="kHanded">–</b><span>work handed in</span></div>
+   <div class="kpi"><b id="kGrade">–</b><span>average grade</span></div>
+   <div class="kpi"><b id="kMissing">–</b><span>pieces missing</span></div>
+  </div>
+  <div class="track"><i id="kBar" style="width:0%"></i></div>
+ </div>
+</header>
+
+<main>
+
+<style>
+#auth input{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg);color:var(--ink);margin:10px 0}
+</style>
+<section id="auth" class="card hidden">
+ <h2>Sign in</h2>
+ <p class="mute">Your notes on each apprentice are private to you. Enter your email and we'll send a sign-in link.</p>
+ <form id="authForm"><input id="email" type="email" autocomplete="email" placeholder="you@example.com" required><button class="pri" type="submit">Send sign-in link</button></form>
+ <p id="authMsg" class="mute"></p>
+</section>
+
+<section id="connect" class="card hidden">
+ <h2>Connect Google Classroom</h2>
+ <p class="mute" id="connectMsg">Sign in with the Google account you teach from. The tracker only reads your classes; it never changes anything in Classroom.</p>
+ <button class="pri" id="gBtn">Connect Google Classroom</button>
+</section>
+
+<style>
+.people{display:grid;gap:12px}
+.person{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;color:var(--ink);min-height:auto;font-weight:400}
+.av{width:44px;height:44px;border-radius:50%;background:var(--hero);color:#fff;display:grid;place-items:center;font-weight:700}
+.person .nm{font-weight:700;font-size:17px}
+.mini{height:8px;border-radius:4px;background:var(--line);margin-top:6px;overflow:hidden}
+.mini i{display:block;height:100%;background:var(--ok)}
+.flag{font-size:13px;font-weight:700;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.flag.bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.flag.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+</style>
+<section id="list" class="hidden">
+ <div class="row" style="justify-content:space-between"><h2>Apprentices</h2><button class="ghost" id="refresh">Refresh</button></div>
+ <div class="people" id="people"></div>
+ <p class="mute" id="status"></p>
+</section>
+
+<style>
+#detail .back{margin-bottom:10px}
+.dh{display:flex;gap:12px;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.stats div{background:var(--bg);border-radius:12px;padding:10px}
+.stats b{display:block;font-family:"Sofia Sans Condensed",sans-serif;font-size:30px;line-height:1}
+.stats span{font-size:13px;color:var(--mute)}
+.lesson{border-top:1px solid var(--line);padding:12px 0}
+.lesson h3{font-size:19px;display:flex;justify-content:space-between;gap:10px}
+.work{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;font-size:15px;padding:4px 0}
+.work a{color:inherit}
+.st{font-size:13px;font-weight:700;white-space:nowrap}
+.st.ok{color:var(--ok)}.st.bad{color:var(--bad)}.st.wait{color:var(--mute)}
+.note{border-left:4px solid var(--acc);padding:6px 0 6px 12px;margin:10px 0}
+.note.growth{border-color:var(--ok)}
+.note .meta{font-size:13px;color:var(--mute)}
+.note p{margin:2px 0;white-space:pre-wrap}
+textarea{width:100%;min-height:110px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);color:var(--ink);resize:vertical}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border-radius:0;background:transparent;color:inherit}
+.seg button[aria-pressed=true]{background:var(--hero);color:#fff}
+#nTopic{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px}
+</style>
+<section id="detail" class="hidden">
+ <button class="ghost back" id="back">← All apprentices</button>
+ <div class="card">
+  <div class="dh"><div class="av" id="dAv"></div><div><h2 id="dName" style="margin:0"></h2><div class="mute" id="dSub"></div></div></div>
+  <div class="stats">
+   <div><b id="dHanded"></b><span>handed in</span></div>
+   <div><b id="dGrade"></b><span>average grade</span></div>
+   <div><b id="dLessons"></b><span>lessons complete</span></div>
+  </div>
+  <div id="dLessonsList"></div>
+ </div>
+ <section>
+  <h2>Feedback and growth</h2>
+  <div class="card">
+   <div class="row">
+    <div class="seg" role="group" aria-label="Kind of note"><button id="kFeedback" aria-pressed="true">Feedback</button><button id="kGrowth" aria-pressed="false">Growth note</button></div>
+    <select id="nTopic" aria-label="Lesson"></select>
+   </div>
+   <textarea id="nBody" style="margin-top:10px" placeholder="e.g. His talk on Mark 2 kept the passage's main point clear. Next step: apply it more specifically to Year 7 boys."></textarea>
+   <div class="row" style="margin-top:10px"><button class="pri" id="nSave">Save note</button><span class="mute" id="nMsg"></span></div>
+   <div id="notes"></div>
+  </div>
+ </section>
+</section>
+
+<section id="foot" class="hidden">
+ <div class="row" style="justify-content:space-between"><span class="mute" id="who"></span><button class="ghost" id="out">Sign out</button></div>
+</section>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+{
+const GOOGLE_CLIENT_ID=""; // from Google Cloud → Clients
+const SB=supabase.createClient("https://xufajuhlmxostheefccy.supabase.co","sb_publishable_yWfzUHlSW5ImviVMUm35gw_4bPtFg_Z");
+const SCOPES=["courses.readonly","rosters.readonly","coursework.students.readonly","topics.readonly"].map(s=>"https://www.googleapis.com/auth/classroom."+s).join(" ");
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+
+let user=null,token=null,tokenExp=0,tokenClient=null;
+let courses=[],data=null,notes=[],current=null,kind="feedback";
+
+/* ---------- Google ---------- */
+function getToken(prompt){
+ return new Promise((res,rej)=>{
+  if(token&&Date.now()<tokenExp-60000){res(token);return}
+  if(!GOOGLE_CLIENT_ID){rej(new Error("The Google Client ID hasn't been added yet."));return}
+  if(!window.google?.accounts?.oauth2){rej(new Error("Google sign-in is still loading. Try again in a moment."));return}
+  tokenClient=tokenClient||google.accounts.oauth2.initTokenClient({client_id:GOOGLE_CLIENT_ID,scope:SCOPES,callback:()=>{}});
+  tokenClient.callback=r=>{if(r.error){rej(new Error(r.error_description||r.error));return}
+   token=r.access_token;tokenExp=Date.now()+r.expires_in*1000;
+   try{sessionStorage.setItem("gtok",JSON.stringify([token,tokenExp]))}catch(e){}
+   res(token)};
+  tokenClient.error_callback=e=>rej(new Error(e.message||"Google sign-in was closed."));
+  tokenClient.requestAccessToken({prompt:prompt||""});
+ });
+}
+async function gget(path,key){
+ const out=[];let page="";
+ do{
+  const t=await getToken();
+  const u=new URL("https://classroom.googleapis.com/v1/"+path);
+  u.searchParams.set("pageSize","100");if(page)u.searchParams.set("pageToken",page);
+  const r=await fetch(u,{headers:{Authorization:"Bearer "+t}});
+  if(r.status===401){token=null;continue}
+  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error?.message||("Classroom error "+r.status))}
+  const j=await r.json();out.push(...(j[key]||[]));page=j.nextPageToken||"";
+ }while(page);
+ return out;
+}
+
+async function connect(){
+ $("connectMsg").textContent="Opening Google sign-in…";
+ try{
+  await getToken("consent");
+  courses=await gget("courses?teacherId=me&courseStates=ACTIVE","courses");
+  if(!courses.length){$("connectMsg").textContent="Signed in, but this Google account isn't teaching any active classes.";return}
+  $("course").innerHTML=courses.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}${c.section?" · "+esc(c.section):""}</option>`).join("");
+  let last="";try{last=localStorage.getItem("course")||""}catch(e){}
+  if(courses.some(c=>c.id===last))$("course").value=last;
+  $("course").classList.remove("hidden");$("connect").classList.add("hidden");$("list").classList.remove("hidden");
+  await loadCourse();
+ }catch(e){$("connectMsg").textContent=e.message}
+}
+
+async function loadCourse(){
+ const id=$("course").value;try{localStorage.setItem("course",id)}catch(e){}
+ $("status").textContent="Loading your class from Google Classroom…";$("people").innerHTML="";
+ try{
+  const [students,topics,work,subs]=await Promise.all([
+   gget(`courses/${id}/students`,"students"),
+   gget(`courses/${id}/topics`,"topic"),
+   gget(`courses/${id}/courseWork?courseWorkStates=PUBLISHED`,"courseWork"),
+   gget(`courses/${id}/courseWork/-/studentSubmissions`,"studentSubmissions")]);
+  const {data:n}=await SB.from("training_notes").select("*").eq("course_id",id).order("created_at",{ascending:false});
+  notes=n||[];
+  data={id,students,topics,work,subs};
+  $("status").textContent=`Updated ${new Date().toLocaleTimeString("en-KE",{hour:"numeric",minute:"2-digit"})} from Google Classroom.`;
+  render();
+ }catch(e){$("status").textContent=e.message}
+}
+
+/* ---------- working out progress ---------- */
+const now=()=>Date.now();
+function due(w){if(!w.dueDate)return null;const d=w.dueDate,t=w.dueTime||{};return Date.UTC(d.year,d.month-1,d.day,t.hours||23,t.minutes||59)}
+function statusOf(w,s){
+ const done=s&&(s.state==="TURNED_IN"||s.state==="RETURNED");
+ const g=s?.assignedGrade;
+ if(done&&g!=null&&w.maxPoints) return {done,cls:"ok",txt:`Graded ${+g.toFixed(1)}/${w.maxPoints}`,grade:g/w.maxPoints};
+ if(done) return {done,cls:"ok",txt:s.late?"Handed in late":"Handed in"};
+ const d=due(w);
+ if(d&&d<now()) return {done:false,missing:true,cls:"bad",txt:"Missing"};
+ return {done:false,cls:"wait",txt:d?"Due "+new Date(d).toLocaleDateString("en-KE",{day:"numeric",month:"short"}):"Not handed in"};
+}
+function lessonsOf(){
+ const byTopic=new Map(data.topics.map(t=>[t.topicId,{name:t.name,work:[]}]));
+ const loose={name:"Other work",work:[]};
+ for(const w of data.work)(byTopic.get(w.topicId)||loose).work.push(w);
+ const out=[...byTopic.values()].filter(l=>l.work.length);
+ if(loose.work.length)out.push(loose);
+ return out;
+}
+function progress(st){
+ const sub=new Map(data.subs.filter(s=>s.userId===st.userId).map(s=>[s.courseWorkId,s]));
+ let done=0,missing=0,grades=[];
+ const lessons=lessonsOf().map(l=>{
+  const items=l.work.map(w=>{const s=statusOf(w,sub.get(w.id));if(s.done)done++;if(s.missing)missing++;if(s.grade!=null)grades.push(s.grade);return {w,s}});
+  return {...l,items,complete:items.every(i=>i.s.done)};
+ });
+ return {done,total:data.work.length,missing,avg:grades.length?Math.round(grades.reduce((a,b)=>a+b,0)/grades.length*100):null,lessons};
+}
+const initials=n=>n.split(/\s+/).map(p=>p[0]).slice(0,2).join("").toUpperCase();
+const nameOf=st=>st.profile?.name?.fullName||"Apprentice";
+
+/* ---------- drawing ---------- */
+function render(){
+ if(!data)return;
+ const ps=data.students.map(st=>({st,p:progress(st)}));
+ const done=ps.reduce((a,x)=>a+x.p.done,0),tot=ps.reduce((a,x)=>a+x.p.total,0);
+ const gs=ps.map(x=>x.p.avg).filter(v=>v!=null);
+ $("kHanded").textContent=tot?pct(done,tot)+"%":"–";
+ $("kGrade").textContent=gs.length?Math.round(gs.reduce((a,b)=>a+b,0)/gs.length)+"%":"–";
+ $("kMissing").textContent=ps.reduce((a,x)=>a+x.p.missing,0);
+ $("kBar").style.width=pct(done,tot)+"%";
+ if(!ps.length){$("people").innerHTML=`<div class="card mute">No apprentices have joined this class yet.</div>`;return}
+ ps.sort((a,b)=>b.p.missing-a.p.missing||nameOf(a.st).localeCompare(nameOf(b.st)));
+ $("people").innerHTML=ps.map(({st,p})=>{
+  const last=notes.find(n=>n.student_id===st.userId);
+  return `<button class="person" data-id="${esc(st.userId)}">
+   <span class="av">${esc(initials(nameOf(st)))}</span>
+   <span><span class="nm">${esc(nameOf(st))}</span>
+    <span class="mute" style="display:block">${p.done}/${p.total} handed in${p.avg!=null?" · "+p.avg+"% average":""}${last?" · last note "+new Date(last.created_at).toLocaleDateString("en-KE",{day:"numeric",month:"short"}):""}</span>
+    <span class="mini"><i style="width:${pct(p.done,p.total)}%"></i></span></span>
+   ${p.missing?`<span class="flag bad">${p.missing} missing</span>`:`<span class="flag ok">On track</span>`}
+  </button>`}).join("");
+ if(current)openPerson(current,true);
+}
+
+function openPerson(id,keep){
+ const st=data.students.find(s=>s.userId===id);if(!st)return;
+ current=id;const p=progress(st);
+ $("dAv").textContent=initials(nameOf(st));$("dName").textContent=nameOf(st);
+ $("dSub").textContent=st.profile?.emailAddress||"";
+ $("dHanded").textContent=`${p.done}/${p.total}`;
+ $("dGrade").textContent=p.avg!=null?p.avg+"%":"–";
+ $("dLessons").textContent=`${p.lessons.filter(l=>l.complete).length}/${p.lessons.length}`;
+ $("dLessonsList").innerHTML=p.lessons.map(l=>`<div class="lesson">
+  <h3><span>${esc(l.name)}</span>${l.complete?'<span class="st ok">Complete</span>':""}</h3>
+  ${l.items.map(({w,s})=>`<div class="work"><span>${w.alternateLink&&/^https:\/\//.test(w.alternateLink)?`<a href="${esc(w.alternateLink)}" target="_blank" rel="noopener">${esc(w.title)}</a>`:esc(w.title)}</span><span class="st ${s.cls}">${esc(s.txt)}</span></div>`).join("")}
+ </div>`).join("")||`<p class="mute">No assignments in this class yet.</p>`;
+ $("nTopic").innerHTML=`<option value="">General</option>`+p.lessons.map(l=>`<option>${esc(l.name)}</option>`).join("");
+ drawNotes();
+ $("list").classList.add("hidden");$("detail").classList.remove("hidden");
+ if(!keep)window.scrollTo({top:0});
+}
+function drawNotes(){
+ const mine=notes.filter(n=>n.student_id===current);
+ $("notes").innerHTML=mine.map(n=>`<div class="note ${n.kind}"><div class="meta">${n.kind==="growth"?"Growth note":"Feedback"}${n.topic?" · "+esc(n.topic):""} · ${new Date(n.created_at).toLocaleDateString("en-KE",{day:"numeric",month:"short",year:"numeric"})}</div><p>${esc(n.body)}</p></div>`).join("")||`<p class="mute">No notes yet. Your first one will appear here.</p>`;
+}
+function setKind(k){kind=k;$("kFeedback").setAttribute("aria-pressed",k==="feedback");$("kGrowth").setAttribute("aria-pressed",k==="growth")}
+
+async function saveNote(){
+ const body=$("nBody").value.trim();if(!body)return;
+ const st=data.students.find(s=>s.userId===current);
+ $("nSave").disabled=true;
+ const {data:row,error}=await SB.from("training_notes").insert({course_id:data.id,student_id:current,student_name:nameOf(st),kind,topic:$("nTopic").value||null,body}).select().single();
+ $("nSave").disabled=false;
+ if(error){$("nMsg").textContent=error.message;return}
+ notes.unshift(row);$("nBody").value="";$("nMsg").textContent="Saved.";setTimeout(()=>$("nMsg").textContent="",2000);
+ drawNotes();
+}
+
+/* ---------- wiring ---------- */
+$("authForm").addEventListener("submit",async e=>{e.preventDefault();
+ const {error}=await SB.auth.signInWithOtp({email:$("email").value.trim(),options:{emailRedirectTo:location.origin+location.pathname}});
+ $("authMsg").textContent=error?error.message:"Check your email and open the link on this device."});
+$("gBtn").addEventListener("click",connect);
+$("course").addEventListener("change",()=>{current=null;$("detail").classList.add("hidden");$("list").classList.remove("hidden");loadCourse()});
+$("refresh").addEventListener("click",loadCourse);
+$("people").addEventListener("click",e=>{const b=e.target.closest(".person");if(b)openPerson(b.dataset.id)});
+$("back").addEventListener("click",()=>{current=null;$("detail").classList.add("hidden");$("list").classList.remove("hidden")});
+$("kFeedback").addEventListener("click",()=>setKind("feedback"));
+$("kGrowth").addEventListener("click",()=>setKind("growth"));
+$("nSave").addEventListener("click",saveNote);
+$("out").addEventListener("click",async()=>{await SB.auth.signOut();try{sessionStorage.removeItem("gtok")}catch(e){}location.reload()});
+
+try{const g=JSON.parse(sessionStorage.getItem("gtok")||"null");if(g&&Date.now()<g[1]-60000){token=g[0];tokenExp=g[1]}}catch(e){}
+SB.auth.onAuthStateChange((_e,s)=>{
+ const u=s?.user||null;
+ if(u&&(!user||user.id!==u.id)){user=u;$("auth").classList.add("hidden");$("foot").classList.remove("hidden");$("who").textContent="Signed in as "+u.email;
+  if(token)connect();else $("connect").classList.remove("hidden")}
+ else if(!u){user=null;$("auth").classList.remove("hidden");$("connect").classList.add("hidden");$("foot").classList.add("hidden")}
+});
+}
+</script>
+</body>
+</html>
