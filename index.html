@@ -41,6 +41,8 @@ header .in{max-width:720px;margin:0 auto}
 .bar i{display:block;height:14px;border-radius:7px;background:#2c2945;overflow:hidden}
 .bar i b{display:block;height:100%;border-radius:7px}
 .bar span:last-child{font-variant-numeric:tabular-nums;color:#e8e3f2}
+.subs{font-size:13px;color:#b8b2c8;margin:-4px 0 2px 8.1em}
+@media(max-width:420px){.subs{margin-left:0}}
 </style>
 <header>
  <div class="in">
@@ -150,13 +152,26 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=n=>Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:0});
 
-const CATS=[
- ["Food","#ff5a36"],["Groceries","#ffb627"],["Transport","#4cc9f0"],["Bills","#9b8cff"],
- ["Airtime & data","#2fbf71"],["Shopping","#ff7eb6"],["Health","#00b8a9"],["Family & giving","#f9844a"],
- ["Rent","#c77dff"],["Cash withdrawal","#adb5bd"],["Other","#8d99ae"],["Income","#2fbf71"]
+// Groups and the categories inside them. Payments are saved with the inner category.
+const GROUPS=[
+ ["Food","#ff5a36",["Groceries","Eating out","Snacks & drinks"]],
+ ["Transport","#4cc9f0",["Public transport","Uber & Bolt","Boda boda","Fuel & parking"]],
+ ["Family","#f9844a",["Family"]],
+ ["Giving","#ffb627",["Tithe & offering","Ministry giving","Donations"]],
+ ["Entertainment","#ff7eb6",["Entertainment"]],
+ ["Bills","#9b8cff",["Bills"]],
+ ["Airtime & data","#2fbf71",["Airtime & data"]],
+ ["Shopping","#e58bd8",["Shopping"]],
+ ["Health","#00b8a9",["Health"]],
+ ["Rent","#c77dff",["Rent"]],
+ ["Cash withdrawal","#adb5bd",["Cash withdrawal"]],
+ ["Other","#8d99ae",["Other"]],
+ ["Income","#2fbf71",["Income"]]
 ];
-const COLOR=Object.fromEntries(CATS);
-const SPEND=CATS.map(c=>c[0]).filter(c=>c!=="Income");
+const CATS=GROUPS.flatMap(g=>g[2]);
+const GROUP_OF=Object.fromEntries(GROUPS.flatMap(g=>g[2].map(c=>[c,g[0]])));
+const COLOR=Object.fromEntries(GROUPS.flatMap(g=>[[g[0],g[1]],...g[2].map(c=>[c,g[1]])]));
+const SPEND=CATS.filter(c=>c!=="Income");
 
 let user=null, txs=[], mrules=new Map(), prules=[];
 
@@ -200,10 +215,16 @@ const NAME_RULES=[
  [/KPLC|POWER|NAIROBI WATER|WATER CO|ZUKU|DSTV|GOTV|STARTIMES|SAFARICOM HOME|FAIBA|WI-?FI|NHIF|SHA\b/,"Bills"],
  [/AIRTIME|BUNDLE|SAFARICOM DATA/,"Airtime & data"],
  [/NAIVAS|CARREFOUR|QUICK ?MART|CHANDARANA|MAJID|CLEANSHELF|KASSMATT|SUPERMARKET|GREENGROCER|BUTCHER|MILK|DAIRY/,"Groceries"],
- [/RESTAURANT|HOTEL|CAFE|CAFFE|JAVA|KFC|CHICKEN|PIZZA|GALITO|BURGER|EATERY|KIBANDA|NYAMA|FOOD/,"Food"],
+ [/RESTAURANT|HOTEL|CAFE|CAFFE|JAVA|KFC|CHICKEN|PIZZA|GALITO|BURGER|EATERY|KIBANDA|NYAMA|FOOD/,"Eating out"],
+ [/NETFLIX|SHOWMAX|SPOTIFY|CINEMA|IMAX|CENTURY|THEATRE|PLAYSTATION|GAMING|ARCADE|BOWLING|CLUB/,"Entertainment"],
+ [/BAKERY|JUICE|SNACK|SODA|ICE ?CREAM/,"Snacks & drinks"],
  [/PHARMAC|CHEMIST|HOSPITAL|CLINIC|MEDICAL|DENTAL|LAB\b/,"Health"],
- [/UBER|BOLT|LITTLE CAB|SACCO|MATATU|SHUTTLE|SGR|RAILWAY|PETROL|TOTALENERGIES|TOTAL |SHELL|RUBIS|OLA ENERGY|ASTROL|FUEL|PARKING|EXPRESS WAY|EXPRESSWAY/,"Transport"],
- [/CHURCH|MINISTR|FELLOWSHIP|TITHE|OFFERING|HARAMBEE/,"Family & giving"],
+ [/UBER|BOLT|LITTLE CAB|FARAS|YANGO/,"Uber & Bolt"],
+ [/SACCO|MATATU|SHUTTLE|SGR|RAILWAY|BUS SERVICE|COACH|EASY ?COACH|MODERN COAST/,"Public transport"],
+ [/PETROL|TOTALENERGIES|TOTAL |SHELL|RUBIS|OLA ENERGY|ASTROL|FUEL|PARKING|EXPRESS ?WAY/,"Fuel & parking"],
+ [/TITHE|OFFERING|CHURCH/,"Tithe & offering"],
+ [/MINISTR|FELLOWSHIP|MISSION/,"Ministry giving"],
+ [/HARAMBEE|FOUNDATION|CHARITY|FUNDRAIS/,"Donations"],
  [/RENT|APARTMENT|ESTATE|LANDLORD|PROPERTIES/,"Rent"],
 ];
 function nameClue(x){
@@ -241,10 +262,13 @@ function getFix(){
 
 function poiCat(tags){
  const a=tags.amenity,s=tags.shop;
- if(/^(restaurant|cafe|fast_food|food_court|bar|pub|ice_cream)$/.test(a)) return "Food";
- if(/^(fuel|bus_station|taxi|parking|car_wash)$/.test(a)||tags.public_transport) return "Transport";
+ if(/^(restaurant|cafe|fast_food|food_court|bar|pub|biergarten)$/.test(a)) return "Eating out";
+ if(/^(ice_cream)$/.test(a)||/^(bakery|beverages|confectionery)$/.test(tags.shop)) return "Snacks & drinks";
+ if(/^(cinema|theatre|nightclub|arts_centre|casino)$/.test(a)||/^(sports_centre|bowling_alley|amusement_arcade|water_park)$/.test(tags.leisure)) return "Entertainment";
+ if(/^(fuel|parking|car_wash)$/.test(a)) return "Fuel & parking";
+ if(/^(bus_station|taxi)$/.test(a)||tags.public_transport) return "Public transport";
  if(/^(pharmacy|hospital|clinic|doctors|dentist)$/.test(a)||/^(chemist|medical_supply)$/.test(s)) return "Health";
- if(a==="place_of_worship") return "Family & giving";
+ if(a==="place_of_worship") return "Tithe & offering";
  if(/^(supermarket|convenience|greengrocer|butcher|bakery|dairy|grocery|general)$/.test(s)) return "Groceries";
  if(/^(mobile_phone|telecommunication)$/.test(s)) return "Airtime & data";
  if(s) return "Shopping";
@@ -252,7 +276,7 @@ function poiCat(tags){
 }
 async function nearby(fix){
  const r=Math.max(50,Math.min(120,Math.round(fix.acc||50)));
- const q=`[out:json][timeout:12];(nwr(around:${r},${fix.lat},${fix.lng})[amenity];nwr(around:${r},${fix.lat},${fix.lng})[shop];nwr(around:${r},${fix.lat},${fix.lng})[public_transport=station];);out center 40;`;
+ const q=`[out:json][timeout:12];(nwr(around:${r},${fix.lat},${fix.lng})[amenity];nwr(around:${r},${fix.lat},${fix.lng})[shop];nwr(around:${r},${fix.lat},${fix.lng})[leisure];nwr(around:${r},${fix.lat},${fix.lng})[public_transport=station];);out center 40;`;
  try{
   const resp=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"}});
   if(!resp.ok) return [];
@@ -269,7 +293,7 @@ function decide(x,fix,pois){
  const name=nameClue(x);
  let loc=null;
  if(fix){
-  if(fix.kmh>=15) loc={cat:"Transport",why:`you were moving at about ${fix.kmh} km/h`,sure:true};
+  if(fix.kmh>=15) loc={cat:"Public transport",why:`you were moving at about ${fix.kmh} km/h`,sure:false,alts:["Public transport","Uber & Bolt","Boda boda"]};
   else{
    const known=prules.map(p=>({...p,d:dist(fix.lat,fix.lng,p.lat,p.lng)})).filter(p=>p.d<80).sort((a,b)=>a.d-b.d)[0];
    if(known) loc={cat:known.category,why:`you were at ${known.label||"a place you've tagged before"}`,sure:true};
@@ -386,25 +410,28 @@ function render(){
  const income=inMonth.filter(t=>t.kind==="received").reduce((s,t)=>s+Number(t.amount),0);
  $("total").innerHTML=`<small>KSh</small>${fmt(total)}`;
  $("totalSub").textContent=`Spent in ${$("month").selectedOptions[0]?.text||"this month"}`+(income?` · KSh ${fmt(income)} received`:"")+(spend.some(t=>Number(t.cost))?" · includes M-PESA charges":"");
- const by={};spend.forEach(t=>{const c=t.category||"Not sorted yet";by[c]=(by[c]||0)+Number(t.amount)+Number(t.cost||0)});
+ const by={},sub={};spend.forEach(t=>{const c=t.category||"Not sorted yet",g=GROUP_OF[c]||c,v=Number(t.amount)+Number(t.cost||0);by[g]=(by[g]||0)+v;(sub[g]=sub[g]||{})[c]=(sub[g][c]||0)+v});
  const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]),max=rows[0]?.[1]||1;
- $("bars").innerHTML=rows.map(([c,v])=>`<div class="bar"><span>${esc(c)}</span><i><b style="width:${(v/max*100).toFixed(1)}%;background:${COLOR[c]||"#55516b"}"></b></i><span>${fmt(v)}</span></div>`).join("");
+ $("bars").innerHTML=rows.map(([g,v])=>{const parts=Object.entries(sub[g]).sort((a,b)=>b[1]-a[1]);const many=parts.length>1||(parts[0]&&parts[0][0]!==g);
+  return `<div class="bar"><span>${esc(g)}</span><i><b style="width:${(v/max*100).toFixed(1)}%;background:${COLOR[g]||"#55516b"}"></b></i><span>${fmt(v)}</span></div>`+(many?`<div class="subs">${parts.map(([c,x])=>`${esc(c)} ${fmt(x)}`).join(" · ")}</div>`:"")}).join("");
  // queue
  const q=txs.filter(t=>t.status==="pending");
  $("ask").classList.toggle("hidden",!q.length);$("askCount").textContent=q.length;
  $("queue").innerHTML=q.map(t=>{
   const sug=t.category;const first=[...new Set([...(t._alts||[]),sug].filter(Boolean))];
-  const order=[...first,...SPEND.filter(c=>!first.includes(c))];
+
   return `<div class="card qi" data-id="${t.id}">
    <div class="amt">KSh ${fmt(t.amount)}</div>
    <div class="who">${esc(t.counterparty)}</div>
    <div class="mute">${new Date(t.tx_time).toLocaleString("en-KE",{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</div>
    <div class="clue">${esc(t.reason||"")}</div>
-   <div class="chips">${order.map(c=>`<button class="chip${c===sug?" sug":""}" data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div></div>`}).join("");
+   ${first.length?`<div class="chips">${first.map(c=>`<button class="chip${c===sug?" sug":""}" data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div><div class="mute" style="margin:10px 0 6px">Or choose:</div>`:""}
+   <div class="chips groups">${GROUPS.filter(g=>g[0]!=="Income").map(g=>g[2].length>1?`<button class="chip" data-g="${esc(g[0])}">${esc(g[0])} ›</button>`:`<button class="chip" data-c="${esc(g[2][0])}">${esc(g[2][0])}</button>`).join("")}</div>
+   <div class="chips subs-pick hidden" style="margin-top:8px"></div></div>`}).join("");
  // list
  const done=inMonth.filter(t=>t.status!=="pending");
  $("empty").classList.toggle("hidden",done.length>0);
- const opts=c=>CATS.map(([n])=>`<option${n===c?" selected":""}>${esc(n)}</option>`).join("");
+ const opts=c=>(CATS.includes(c)?"":`<option selected disabled>${esc(c||"Choose")}</option>`)+GROUPS.map(g=>`<optgroup label="${esc(g[0])}">${g[2].map(n=>`<option${n===c?" selected":""}>${esc(n)}</option>`).join("")}</optgroup>`).join("");
  $("list").innerHTML=done.map(t=>`<div class="tx" title="${esc(t.reason||"")}">
   <span class="n"><span class="tag" style="background:${COLOR[t.category]||"#888"}"></span>${esc(t.counterparty)}</span>
   <span class="a${t.kind==="received"?" in":""}">${t.kind==="received"?"+":""}${fmt(t.amount)}</span>
@@ -428,7 +455,11 @@ $("go").addEventListener("click",run);
 $("pasteBtn").addEventListener("click",async()=>{try{$("sms").value=await navigator.clipboard.readText()}catch(e){$("sms").focus();setLoc("warn","Long-press the box and choose Paste.")}});
 $("file").addEventListener("change",async e=>{const f=e.target.files[0];if(f){$("sms").value=await f.text();e.target.value=""}});
 $("month").addEventListener("change",render);
-$("queue").addEventListener("click",e=>{const b=e.target.closest("button[data-c]");if(!b)return;setCat(b.closest("[data-id]").dataset.id,b.dataset.c)});
+$("queue").addEventListener("click",e=>{
+ const g=e.target.closest("button[data-g]");
+ if(g){const card=g.closest("[data-id]"),box=card.querySelector(".subs-pick"),grp=GROUPS.find(x=>x[0]===g.dataset.g);
+  box.innerHTML=grp[2].map(c=>`<button class="chip sug" data-c="${esc(c)}">${esc(c)}</button>`).join("");box.classList.remove("hidden");return}
+ const b=e.target.closest("button[data-c]");if(!b)return;setCat(b.closest("[data-id]").dataset.id,b.dataset.c)});
 $("list").addEventListener("change",e=>{if(e.target.matches("select[data-id]"))setCat(e.target.dataset.id,e.target.value)});
 
 async function tgStatus(){
